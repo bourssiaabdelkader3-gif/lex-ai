@@ -633,14 +633,34 @@ app.post('/api/chat', apiLimiter, async (req, res) => {
     res.status(500).json({ error: 'تعذر إتمام الطلب حالياً.' });
   }
 });
+const path = require('path');
 
+['index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'lex-logo.png'].forEach((file) => {
+
+app.get(`/${file}`, (req, res) => {
+
+res.sendFile(path.join(__dirname, file));
+
+});
+
+});
+
+app.get('/', (req, res) => {
+
+res.sendFile(path.join(__dirname, 'index.html'));
+
+});
 // Centralized error handler
 app.use((err, _req, res, _next) => {
   console.error('[LEX AI ERROR]', err.message);
   res.status(err.status || 400).json({ error: 'طلب غير صالح.' });
 });
 
-app.listen(PORT, () => {
-  ensureDataDir();
-  console.log(`LEX AI running on http://localhost:${PORT}`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    ensureDataDir();
+    console.log(`LEX AI running on http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;
