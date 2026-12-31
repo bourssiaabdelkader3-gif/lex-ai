@@ -6,13 +6,14 @@ const crypto = require('crypto');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
+const IS_VERCEL = Boolean(process.env.VERCEL);
 
 app.disable('x-powered-by');
 app.set('trust proxy', Number(process.env.TRUST_PROXY || 1));
 
-const DATA_DIR = path.join(__dirname, 'data');
+const DATA_DIR = IS_VERCEL ? path.join('/tmp', 'lex-data') : path.join(__dirname, 'data');
 const MEMORIES_DIR = path.join(DATA_DIR, 'memories');
-const LEGACY_MEMORY_FILE = path.join(DATA_DIR, 'global_memory.json');
+const LEGACY_MEMORY_FILE = path.join(__dirname, 'data', 'global_memory.json');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 
 // Security headers
@@ -101,10 +102,14 @@ setInterval(() => {
 }, 60 * 1000).unref();
 
 function ensureDataDir() {
-  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
-  if (!fs.existsSync(MEMORIES_DIR)) fs.mkdirSync(MEMORIES_DIR, { recursive: true, mode: 0o700 });
-  if (!fs.existsSync(USERS_FILE)) {
-    fs.writeFileSync(USERS_FILE, JSON.stringify({ users: [] }, null, 2), { encoding: 'utf8', mode: 0o600 });
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+    if (!fs.existsSync(MEMORIES_DIR)) fs.mkdirSync(MEMORIES_DIR, { recursive: true, mode: 0o700 });
+    if (!fs.existsSync(USERS_FILE)) {
+      fs.writeFileSync(USERS_FILE, JSON.stringify({ users: [] }, null, 2), { encoding: 'utf8', mode: 0o600 });
+    }
+  } catch (err) {
+    if (!IS_VERCEL) throw err;
   }
 }
 
@@ -633,23 +638,17 @@ app.post('/api/chat', apiLimiter, async (req, res) => {
     res.status(500).json({ error: 'تعذر إتمام الطلب حالياً.' });
   }
 });
-const path = require('path');
 
 ['index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'lex-logo.png'].forEach((file) => {
-
-app.get(`/${file}`, (req, res) => {
-
-res.sendFile(path.join(__dirname, file));
-
-});
-
+  app.get(`/${file}`, (req, res) => {
+    res.sendFile(path.join(__dirname, file));
+  });
 });
 
 app.get('/', (req, res) => {
-
-res.sendFile(path.join(__dirname, 'index.html'));
-
+  res.sendFile(path.join(__dirname, 'index.html'));
 });
+
 // Centralized error handler
 app.use((err, _req, res, _next) => {
   console.error('[LEX AI ERROR]', err.message);
