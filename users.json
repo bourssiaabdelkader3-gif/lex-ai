@@ -1,0 +1,12 @@
+{
+  "users": [
+    {
+      "id": "647e44ab-acaa-4313-a5c9-fc96cc35426e",
+      "name": "bourssiaabdelkader3",
+      "email": "bourssiaabdelkader3@gmail.com",
+      "passwordHash": "0df8a731d0612cdd1f9eba8dd94a6ed0:dce0047b89ac029cba80e78392c90293daf2319b4dd250dfaa685168995c7c135d81349c4502a4d34be018a3d8a543e957e32777c3474a006321f0506d264c7f",
+      "provider": "google",
+      "createdAt": 1798723330961
+    }
+  ]
+}
