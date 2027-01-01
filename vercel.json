@@ -1,6 +1,7 @@
 {
   "version": 2,
   "rewrites": [
-    { "source": "/(.*)", "destination": "/api/index" }
+    { "source": "/api/(.*)", "destination": "/api/index" },
+    { "source": "/((?!robots\\.txt|sitemap\\.xml|manifest\\.json|icon-.*\\.png|apple-touch-icon\\.png).*)", "destination": "/api/index" }
   ]
 }
