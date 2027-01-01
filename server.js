@@ -30,6 +30,7 @@ app.use((req, res, next) => {
       "script-src 'self' 'unsafe-inline'",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob:",
+      "manifest-src 'self' https://vercel.com",
       "connect-src 'self'",
       "frame-ancestors 'none'",
       "base-uri 'self'",
