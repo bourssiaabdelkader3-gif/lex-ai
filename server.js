@@ -252,6 +252,72 @@ function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) && email.length <= 160;
 }
 
+// OTP store (in-memory; move to Redis/DB for multi-instance persistence)
+const emailOtpStore = new Map();
+const oauthStates = new Map();
+
+function pruneOtpAndOauth() {
+  const now = Date.now();
+  for (const [k, v] of emailOtpStore.entries()) {
+    if (v.expiresAt <= now) emailOtpStore.delete(k);
+  }
+  for (const [k, v] of oauthStates.entries()) {
+    if (v.expiresAt <= now) oauthStates.delete(k);
+  }
+}
+
+function generateOtpCode() {
+  return String(crypto.randomInt(100000, 999999));
+}
+
+async function deliverOtpEmail(email, code) {
+  const resendKey = (process.env.RESEND_API_KEY || '').trim();
+  const webhookUrl = (process.env.MAIL_WEBHOOK_URL || '').trim();
+  const fromAddr = (process.env.MAIL_FROM || 'LEX AI <onboarding@resend.dev>').trim();
+
+  if (resendKey) {
+    const r = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: fromAddr,
+        to: [email],
+        subject: 'رمز التحقق من حساب LEX AI',
+        html: `<div style="font-family:Arial,sans-serif;line-height:1.6">
+          <h2>LEX AI</h2>
+          <p>رمز التحقق الخاص بك هو: <strong style="font-size:20px;letter-spacing:3px;">${code}</strong></p>
+          <p>صالح لمدة 10 دقائق. إذا لم تطلب هذا الرمز فتجاهل الرسالة.</p>
+        </div>`,
+      }),
+    });
+    if (!r.ok) throw new Error(`Resend failed: ${r.status}`);
+    return true;
+  }
+
+  if (webhookUrl) {
+    const r = await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, code, app: 'LEX AI' }),
+    });
+    if (!r.ok) throw new Error(`Webhook failed: ${r.status}`);
+    return true;
+  }
+
+  return false;
+}
+
+function getAppBaseUrl(req) {
+  const configured = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
+  if (configured) return configured;
+  const proto = (req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+  const host = req.headers.host;
+  return `${proto}://${host}`;
+}
+
 function userMemoryFile(userId) {
   const safeId = String(userId).replace(/[^a-zA-Z0-9_-]/g, '');
   return path.join(MEMORIES_DIR, `${safeId}.json`);
@@ -333,12 +399,149 @@ function selectRelevantFacts(facts, query, limit = 18) {
     .map((x) => x.f);
 }
 
-const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 25, keyPrefix: 'auth' });
+const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, keyPrefix: 'auth' });
 const apiLimiter = rateLimit({ windowMs: 60 * 1000, max: 45, keyPrefix: 'api' });
+
+// OTP routes
+app.post('/api/auth/send-otp', authLimiter, async (req, res) => {
+  pruneOtpAndOauth();
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  if (!isValidEmail(email)) {
+    return res.status(400).json({ error: 'يرجى إدخال بريد إلكتروني صحيح.' });
+  }
+  const code = generateOtpCode();
+  emailOtpStore.set(email, {
+    code,
+    expiresAt: Date.now() + 10 * 60 * 1000,
+    verified: false,
+  });
+
+  try {
+    const sent = await deliverOtpEmail(email, code);
+    if (!sent) {
+      return res.status(503).json({
+        error: 'خدمة إرسال البريد غير مهيأة بعد. أضف RESEND_API_KEY أو MAIL_WEBHOOK_URL في Vercel.',
+      });
+    }
+    res.json({ ok: true, message: 'تم إرسال رمز التحقق إلى بريدك. تحقق من الوارد أو Spam.' });
+  } catch (err) {
+    console.error('[LEX AI send-otp]', err.message);
+    res.status(502).json({ error: 'تعذر إرسال رمز التحقق حالياً.' });
+  }
+});
+
+app.post('/api/auth/verify-otp', authLimiter, (req, res) => {
+  pruneOtpAndOauth();
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const code = String(req.body?.code || '').trim();
+  const entry = emailOtpStore.get(email);
+  if (!entry || entry.expiresAt <= Date.now() || entry.code !== code) {
+    return res.status(400).json({ error: 'رمز التحقق غير صحيح أو منتهي الصلاحية.' });
+  }
+  entry.verified = true;
+  emailOtpStore.set(email, entry);
+  res.json({ ok: true, verified: true });
+});
+
+// Google OAuth routes
+app.get('/api/auth/google', authLimiter, (req, res) => {
+  pruneOtpAndOauth();
+  const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
+  const redirectUri = (
+    process.env.GOOGLE_CALLBACK_URL || `${getAppBaseUrl(req)}/api/auth/google/callback`
+  ).trim();
+  if (!clientId) {
+    return res.redirect('/?authError=google_not_configured');
+  }
+
+  const state = crypto.randomBytes(16).toString('hex');
+  oauthStates.set(state, { expiresAt: Date.now() + 10 * 60 * 1000 });
+
+  const params = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    response_type: 'code',
+    scope: 'openid email profile',
+    state,
+    prompt: 'select_account',
+  });
+  res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+});
+
+app.get('/api/auth/google/callback', authLimiter, async (req, res) => {
+  pruneOtpAndOauth();
+  const { code, state } = req.query || {};
+  const stateKey = String(state || '');
+  const stateEntry = oauthStates.get(stateKey);
+  oauthStates.delete(stateKey);
+
+  if (!code || !stateEntry || stateEntry.expiresAt <= Date.now()) {
+    return res.redirect('/?authError=invalid_state');
+  }
+
+  const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
+  const clientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
+  const redirectUri = (
+    process.env.GOOGLE_CALLBACK_URL || `${getAppBaseUrl(req)}/api/auth/google/callback`
+  ).trim();
+  if (!clientId || !clientSecret) {
+    return res.redirect('/?authError=google_not_configured');
+  }
+
+  try {
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code: String(code),
+        client_id: clientId,
+        client_secret: clientSecret,
+        redirect_uri: redirectUri,
+        grant_type: 'authorization_code',
+      }),
+    });
+    const tokenData = await tokenRes.json().catch(() => ({}));
+    if (!tokenData.access_token) {
+      return res.redirect('/?authError=token_failed');
+    }
+
+    const profileRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: `Bearer ${tokenData.access_token}` },
+    });
+    const profile = await profileRes.json().catch(() => ({}));
+    const email = String(profile?.email || '').trim().toLowerCase();
+    if (!email || !profile?.email_verified) {
+      return res.redirect('/?authError=email_unverified');
+    }
+
+    const db = readJson(USERS_FILE, { users: [] });
+    let user = db.users.find((u) => u.email === email);
+    if (!user) {
+      user = {
+        id: crypto.randomUUID(),
+        name: String(profile.name || email.split('@')[0]).replace(/[\r\n<>]/g, '').slice(0, 80),
+        email,
+        passwordHash: '',
+        provider: 'google',
+        createdAt: Date.now(),
+      };
+      db.users.push(user);
+      writeJson(USERS_FILE, db);
+    }
+
+    const token = createSession(user.id, true);
+    setSessionCookies(res, token, true);
+    res.redirect('/');
+  } catch (err) {
+    console.error('[LEX AI google callback]', err.message);
+    res.redirect('/?authError=oauth_error');
+  }
+});
 
 // Auth routes
 app.post('/api/auth/register', authLimiter, (req, res) => {
-  const { name = '', email = '', password = '', rememberMe = false } = req.body || {};
+  pruneOtpAndOauth();
+  const { name = '', email = '', password = '', rememberMe = false, otpCode = '' } = req.body || {};
   const cleanEmail = String(email).trim().toLowerCase();
   const cleanName = String(name).trim().replace(/[\r\n<>]/g, '') || cleanEmail.split('@')[0] || 'مستخدم LEX';
   if (!isValidEmail(cleanEmail)) {
@@ -347,6 +550,16 @@ app.post('/api/auth/register', authLimiter, (req, res) => {
   if (typeof password !== 'string' || password.length < 8) {
     return res.status(400).json({ error: 'كلمة المرور يجب أن تكون 8 أحرف على الأقل.' });
   }
+
+  const otpEntry = emailOtpStore.get(cleanEmail);
+  const codeMatches =
+    otpEntry &&
+    otpEntry.expiresAt > Date.now() &&
+    (otpEntry.verified || (otpCode && String(otpCode).trim() === otpEntry.code));
+  if (!codeMatches) {
+    return res.status(400).json({ error: 'يرجى إرسال رمز التحقق إلى بريدك وتأكيده أولاً.' });
+  }
+
   const db = readJson(USERS_FILE, { users: [] });
   if (db.users.some((u) => u.email === cleanEmail)) {
     return res.status(409).json({ error: 'تعذر إتمام التسجيل بهذا البريد.' });
@@ -361,6 +574,8 @@ app.post('/api/auth/register', authLimiter, (req, res) => {
   };
   db.users.push(user);
   writeJson(USERS_FILE, db);
+  emailOtpStore.delete(cleanEmail);
+
   const remember = Boolean(rememberMe);
   const token = createSession(user.id, remember);
   setSessionCookies(res, token, remember);
@@ -375,7 +590,7 @@ app.post('/api/auth/login', authLimiter, (req, res) => {
   }
   const db = readJson(USERS_FILE, { users: [] });
   const user = db.users.find((u) => u.email === cleanEmail);
-  const ok = user ? verifyPassword(password, user.passwordHash) : false;
+  const ok = user && user.passwordHash ? verifyPassword(password, user.passwordHash) : false;
   if (!user || !ok) {
     return res.status(401).json({ error: 'بيانات الدخول غير صحيحة.' });
   }
@@ -387,7 +602,7 @@ app.post('/api/auth/login', authLimiter, (req, res) => {
 
 app.post('/api/auth/provider', authLimiter, (_req, res) => {
   return res.status(403).json({
-    error: 'الدخول السريع بالبريد معطّل لأسباب أمنية. استخدم البريد وكلمة المرور أو اربط OAuth رسمياً.',
+    error: 'الدخول السريع بالبريد معطّل لأسباب أمنية. استخدم البريد وكلمة المرور أو Google OAuth.',
   });
 });
 
@@ -597,11 +812,12 @@ app.post('/api/title', apiLimiter, async (req, res) => {
 
 app.post('/api/chat', apiLimiter, async (req, res) => {
   const user = getAuthUser(req);
-  if (!user) {
+  const { message, history = [], lang = 'ar', settings = {}, globalMemory = [], guestMode = false } = req.body || {};
+
+  if (!user && !guestMode) {
     return res.status(401).json({ error: 'تسجيل الدخول مطلوب لاستخدام المحادثات والذاكرة.' });
   }
 
-  const { message, history = [], lang = 'ar', settings = {}, globalMemory = [] } = req.body || {};
   if (!message || typeof message !== 'string') {
     return res.status(400).json({ error: 'الرسالة غير مطلوبة.' });
   }
@@ -626,14 +842,15 @@ app.post('/api/chat', apiLimiter, async (req, res) => {
   const model = (process.env.AI_MODEL || 'gemini-3.5-flash-lite').trim();
   if (!apiKey) return res.status(500).json({ error: 'الخدمة غير مهيأة حالياً.' });
 
-  const memoryEnabled = settings?.memoryEnabled !== false;
+  const isGuest = !user;
+  const memoryEnabled = !isGuest && settings?.memoryEnabled !== false;
   const serverFacts = memoryEnabled ? readUserMemory(user.id) : [];
   const clientFacts = memoryEnabled && Array.isArray(globalMemory) ? globalMemory : [];
-  const combinedFacts = mergeMemoryFacts(serverFacts, clientFacts);
+  const combinedFacts = memoryEnabled ? mergeMemoryFacts(serverFacts, clientFacts) : [];
   if (memoryEnabled && clientFacts.length > 0) writeUserMemory(user.id, combinedFacts);
 
   const relevantFacts = memoryEnabled ? selectRelevantFacts(combinedFacts, trimmedMessage, 18) : [];
-  const systemInstruction = buildSystemInstruction(safeLang, settings, relevantFacts);
+  const systemInstruction = buildSystemInstruction(safeLang, isGuest ? { style: settings?.style } : settings, relevantFacts);
   const contents = buildContents(history, trimmedMessage);
 
   const rawTemp = Number(settings?.temperature);
@@ -675,7 +892,7 @@ app.post('/api/chat', apiLimiter, async (req, res) => {
 
     res.json({
       reply: reply || 'لم يصل رد من النموذج.',
-      globalMemory: updatedMemory,
+      globalMemory: isGuest ? [] : updatedMemory,
       lockedFeatures: [],
     });
   } catch (err) {
