@@ -640,14 +640,8 @@ app.post('/api/chat', apiLimiter, async (req, res) => {
   }
 });
 
-['index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'lex-logo.png'].forEach((file) => {
-  app.get(`/${file}`, (req, res) => {
-    res.sendFile(path.join(__dirname, file));
-  });
-});
-
 app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
 // Centralized error handler
