@@ -13,8 +13,10 @@ app.set('trust proxy', Number(process.env.TRUST_PROXY || 1));
 
 const DATA_DIR = IS_VERCEL ? path.join('/tmp', 'lex-data') : path.join(__dirname, 'data');
 const MEMORIES_DIR = path.join(DATA_DIR, 'memories');
-const LEGACY_MEMORY_FILE = path.join(__dirname, 'data', 'global_memory.json');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
+
+const SESSION_COOKIE = 'lex_sid';
+const REMEMBER_COOKIE = 'lex_rem';
 
 // Security headers
 app.use((req, res, next) => {
@@ -28,7 +30,8 @@ app.use((req, res, next) => {
     [
       "default-src 'self'",
       "script-src 'self' 'unsafe-inline'",
-      "style-src 'self' 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' https://fonts.gstatic.com data:",
       "img-src 'self' data: blob:",
       "manifest-src 'self' https://vercel.com",
       "connect-src 'self'",
@@ -102,6 +105,41 @@ setInterval(() => {
   }
 }, 60 * 1000).unref();
 
+function parseCookies(req) {
+  const header = req.headers.cookie || '';
+  const out = {};
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (!key) continue;
+    try {
+      out[key] = decodeURIComponent(val);
+    } catch {
+      out[key] = val;
+    }
+  }
+  return out;
+}
+
+function setSessionCookies(res, token, rememberMe) {
+  const maxAgeSec = rememberMe ? 60 * 60 * 24 * 30 : 60 * 60 * 24;
+  const secureAttr = IS_VERCEL ? '; Secure' : '';
+  res.setHeader('Set-Cookie', [
+    `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${secureAttr}`,
+    `${REMEMBER_COOKIE}=${rememberMe ? '1' : '0'}; Path=/; SameSite=Lax; Max-Age=${maxAgeSec}${secureAttr}`,
+  ]);
+}
+
+function clearSessionCookies(res) {
+  const secureAttr = IS_VERCEL ? '; Secure' : '';
+  res.setHeader('Set-Cookie', [
+    `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureAttr}`,
+    `${REMEMBER_COOKIE}=; Path=/; SameSite=Lax; Max-Age=0${secureAttr}`,
+  ]);
+}
+
 function ensureDataDir() {
   try {
     if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
@@ -163,17 +201,23 @@ function pruneSessions() {
   }
 }
 
-function createSession(userId) {
+function createSession(userId, rememberMe = false) {
   pruneSessions();
   const token = crypto.randomBytes(32).toString('hex');
+  const ttlMs = rememberMe ? 1000 * 60 * 60 * 24 * 30 : 1000 * 60 * 60 * 24;
   sessions.set(token, {
     userId,
-    expiresAt: Date.now() + 1000 * 60 * 60 * 24 * 7,
+    rememberMe: Boolean(rememberMe),
+    expiresAt: Date.now() + ttlMs,
   });
   return token;
 }
 
-function extractBearerToken(req) {
+function extractSessionToken(req) {
+  const cookies = parseCookies(req);
+  const cookieToken = String(cookies[SESSION_COOKIE] || '').trim();
+  if (/^[a-f0-9]{64}$/i.test(cookieToken)) return cookieToken.toLowerCase();
+
   const auth = req.headers.authorization || '';
   if (!auth.startsWith('Bearer ')) return '';
   const token = auth.slice(7).trim();
@@ -182,7 +226,7 @@ function extractBearerToken(req) {
 
 function getAuthUser(req) {
   pruneSessions();
-  const token = extractBearerToken(req);
+  const token = extractSessionToken(req);
   if (!token) return null;
   const sess = sessions.get(token);
   if (!sess || sess.expiresAt <= Date.now()) {
@@ -215,12 +259,6 @@ function userMemoryFile(userId) {
 
 function readUserMemory(userId) {
   const file = userMemoryFile(userId);
-  if (!fs.existsSync(file) && fs.existsSync(LEGACY_MEMORY_FILE)) {
-    const legacy = readJson(LEGACY_MEMORY_FILE, { facts: [] });
-    const facts = Array.isArray(legacy?.facts) ? legacy.facts : [];
-    if (facts.length) writeUserMemory(userId, facts);
-    return facts;
-  }
   const raw = readJson(file, { facts: [] });
   return Array.isArray(raw?.facts) ? raw.facts : [];
 }
@@ -300,7 +338,7 @@ const apiLimiter = rateLimit({ windowMs: 60 * 1000, max: 45, keyPrefix: 'api' })
 
 // Auth routes
 app.post('/api/auth/register', authLimiter, (req, res) => {
-  const { name = '', email = '', password = '' } = req.body || {};
+  const { name = '', email = '', password = '', rememberMe = false } = req.body || {};
   const cleanEmail = String(email).trim().toLowerCase();
   const cleanName = String(name).trim().replace(/[\r\n<>]/g, '') || cleanEmail.split('@')[0] || 'مستخدم LEX';
   if (!isValidEmail(cleanEmail)) {
@@ -323,12 +361,14 @@ app.post('/api/auth/register', authLimiter, (req, res) => {
   };
   db.users.push(user);
   writeJson(USERS_FILE, db);
-  const token = createSession(user.id);
+  const remember = Boolean(rememberMe);
+  const token = createSession(user.id, remember);
+  setSessionCookies(res, token, remember);
   res.status(201).json({ ok: true, token, user: publicUser(user) });
 });
 
 app.post('/api/auth/login', authLimiter, (req, res) => {
-  const { email = '', password = '' } = req.body || {};
+  const { email = '', password = '', rememberMe = false } = req.body || {};
   const cleanEmail = String(email).trim().toLowerCase();
   if (!isValidEmail(cleanEmail) || typeof password !== 'string') {
     return res.status(401).json({ error: 'بيانات الدخول غير صحيحة.' });
@@ -339,11 +379,12 @@ app.post('/api/auth/login', authLimiter, (req, res) => {
   if (!user || !ok) {
     return res.status(401).json({ error: 'بيانات الدخول غير صحيحة.' });
   }
-  const token = createSession(user.id);
+  const remember = Boolean(rememberMe);
+  const token = createSession(user.id, remember);
+  setSessionCookies(res, token, remember);
   res.json({ ok: true, token, user: publicUser(user) });
 });
 
-// Disabled insecure email-only provider login; requires real OAuth verification on server
 app.post('/api/auth/provider', authLimiter, (_req, res) => {
   return res.status(403).json({
     error: 'الدخول السريع بالبريد معطّل لأسباب أمنية. استخدم البريد وكلمة المرور أو اربط OAuth رسمياً.',
@@ -356,8 +397,9 @@ app.get('/api/auth/me', (req, res) => {
 });
 
 app.post('/api/auth/logout', (req, res) => {
-  const token = extractBearerToken(req);
+  const token = extractSessionToken(req);
   if (token) sessions.delete(token);
+  clearSessionCookies(res);
   res.json({ ok: true });
 });
 
@@ -366,7 +408,7 @@ app.get('/api/status', (_req, res) => {
   res.json({ ok: true, configured });
 });
 
-// Memory routes
+// Memory routes (authenticated only)
 app.get('/api/memory', apiLimiter, (req, res) => {
   const user = getAuthUser(req);
   if (!user) return res.status(401).json({ error: 'تسجيل الدخول مطلوب للوصول للذاكرة الكلية.' });
@@ -427,11 +469,11 @@ function buildContents(history, trimmedMessage) {
   return [...formattedHistory, { role: 'user', parts: [{ text: trimmedMessage }] }];
 }
 
-function buildSystemInstruction(lang, settings = {}, relevantFacts = [], isAuthenticated = false) {
+function buildSystemInstruction(lang, settings = {}, relevantFacts = []) {
   const style = ['concise', 'balanced', 'detailed'].includes(settings?.style) ? settings.style : 'balanced';
-  const memoryEnabled = isAuthenticated && settings?.memoryEnabled !== false;
+  const memoryEnabled = settings?.memoryEnabled !== false;
   const customPrompt =
-    isAuthenticated && typeof settings?.customPrompt === 'string'
+    typeof settings?.customPrompt === 'string'
       ? settings.customPrompt.trim().replace(/[\r\n]+/g, ' ').slice(0, 1200)
       : '';
 
@@ -525,6 +567,9 @@ async function callGemini({
 }
 
 app.post('/api/title', apiLimiter, async (req, res) => {
+  const user = getAuthUser(req);
+  if (!user) return res.status(401).json({ error: 'تسجيل الدخول مطلوب.' });
+
   const { message = '', lang = 'ar' } = req.body || {};
   const cleanMsg = String(message).trim().slice(0, 600);
   if (!cleanMsg) return res.json({ title: lang === 'en' ? 'New Chat' : 'محادثة جديدة' });
@@ -552,7 +597,10 @@ app.post('/api/title', apiLimiter, async (req, res) => {
 
 app.post('/api/chat', apiLimiter, async (req, res) => {
   const user = getAuthUser(req);
-  const isAuthenticated = Boolean(user);
+  if (!user) {
+    return res.status(401).json({ error: 'تسجيل الدخول مطلوب لاستخدام المحادثات والذاكرة.' });
+  }
+
   const { message, history = [], lang = 'ar', settings = {}, globalMemory = [] } = req.body || {};
   if (!message || typeof message !== 'string') {
     return res.status(400).json({ error: 'الرسالة غير مطلوبة.' });
@@ -578,19 +626,18 @@ app.post('/api/chat', apiLimiter, async (req, res) => {
   const model = (process.env.AI_MODEL || 'gemini-3.5-flash-lite').trim();
   if (!apiKey) return res.status(500).json({ error: 'الخدمة غير مهيأة حالياً.' });
 
-  const memoryEnabled = isAuthenticated && settings?.memoryEnabled !== false;
+  const memoryEnabled = settings?.memoryEnabled !== false;
   const serverFacts = memoryEnabled ? readUserMemory(user.id) : [];
   const clientFacts = memoryEnabled && Array.isArray(globalMemory) ? globalMemory : [];
   const combinedFacts = mergeMemoryFacts(serverFacts, clientFacts);
   if (memoryEnabled && clientFacts.length > 0) writeUserMemory(user.id, combinedFacts);
 
   const relevantFacts = memoryEnabled ? selectRelevantFacts(combinedFacts, trimmedMessage, 18) : [];
-  const systemInstruction = buildSystemInstruction(safeLang, settings, relevantFacts, isAuthenticated);
+  const systemInstruction = buildSystemInstruction(safeLang, settings, relevantFacts);
   const contents = buildContents(history, trimmedMessage);
 
   const rawTemp = Number(settings?.temperature);
-  const temperature =
-    isAuthenticated && Number.isFinite(rawTemp) ? Math.max(0, Math.min(1.2, rawTemp)) : 0.35;
+  const temperature = Number.isFinite(rawTemp) ? Math.max(0, Math.min(1.2, rawTemp)) : 0.35;
 
   try {
     const reply = await callGemini({
@@ -599,7 +646,7 @@ app.post('/api/chat', apiLimiter, async (req, res) => {
       systemInstruction,
       contents,
       temperature,
-      maxOutputTokens: isAuthenticated && settings?.style === 'detailed' ? 3072 : 2048,
+      maxOutputTokens: settings?.style === 'detailed' ? 3072 : 2048,
       timeoutMs: 20000,
     });
 
@@ -628,8 +675,8 @@ app.post('/api/chat', apiLimiter, async (req, res) => {
 
     res.json({
       reply: reply || 'لم يصل رد من النموذج.',
-      globalMemory: isAuthenticated ? updatedMemory : [],
-      lockedFeatures: isAuthenticated ? [] : ['global_memory', 'custom_settings', 'backup_sync'],
+      globalMemory: updatedMemory,
+      lockedFeatures: [],
     });
   } catch (err) {
     if (err.name === 'AbortError') {
