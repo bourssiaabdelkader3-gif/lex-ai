@@ -161,10 +161,11 @@
     .badge-cat { font-size: 10.5px; color: var(--gold); border: 1px solid rgba(255,215,0,0.45); border-radius: 999px; padding: 1px 7px; }
     .danger-btn { cursor: pointer; border-radius: 10px; border: 1px solid rgba(255,92,114,0.45); background: rgba(255,92,114,0.14); color: #ff8a9b; padding: 8px 12px; font-size: 12.5px; }
 
-    @media (max-width: 860px) {
+  @media (max-width: 860px) {
       .app { grid-template-columns: 1fr; }
-      aside { position: fixed; inset-block: 0; inset-inline-start: 0; width: 280px; z-index: 50; }
-      .app.sidebar-hidden aside { transform: translateX(110%); }
+      aside { position: fixed; inset-block: 0; inset-inline-start: 0; width: min(82vw, 300px); z-index: 50; transition: transform 0.2s ease; }
+      .app.sidebar-hidden aside { transform: translateX(-110%); }
+      html[dir="rtl"] .app.sidebar-hidden aside { transform: translateX(110%); }
       .shortcuts { grid-template-columns: 1fr 1fr; }
     }
   </style>
