@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LEX AI — Intelligent Processing</title>
+  <meta name="google-site-verification" content="qgnAS3oTuJkyWXCK8X4DN6FAZdVZ4xNtKL7-M0mrKP8" />
   <link rel="icon" type="image/png" href="/icon-192.png" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="manifest" href="/manifest.json" />
@@ -23,6 +24,7 @@
       --border: rgba(0, 123, 255, 0.36);
       --border-soft: rgba(255, 255, 255, 0.12);
       --danger: #FF5C72;
+      --ok: #22C55E;
       --sidebar-w: 288px;
       --transition: 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
@@ -52,9 +54,15 @@
     .icon-btn {
       cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
       border: 1px solid var(--border-soft); background: rgba(9, 21, 43, 0.85); color: var(--text);
-      border-radius: 10px; padding: 7px 10px; font-size: 13px; font-weight: 700; transition: var(--transition);
+      border-radius: 10px; padding: 7px 11px; font-size: 13px; font-weight: 700; transition: var(--transition); text-decoration: none;
     }
     .icon-btn:hover, .tab-btn.active { border-color: var(--gold); background: rgba(0, 123, 255, 0.24); }
+    .icon-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .google-btn {
+      border-color: rgba(255, 215, 0, 0.5);
+      background: linear-gradient(135deg, rgba(9, 21, 43, 0.95), rgba(0, 123, 255, 0.22));
+      width: 100%; padding: 10px 12px;
+    }
     .new-chat-btn {
       cursor: pointer; width: 100%; padding: 11px; border-radius: 12px;
       border: 1px solid rgba(255, 215, 0, 0.65);
@@ -88,9 +96,17 @@
     }
     .header-left, .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .status-badge { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border-soft); background: var(--card); font-size: 12px; color: var(--muted); font-weight: 700; }
-    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #22C55E; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
     .status-dot.thinking { background: var(--gold); }
     .status-dot.offline { background: var(--danger); }
+
+    .guest-banner {
+      max-width: 780px; width: 100%; margin: 0 auto 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 9px 14px; border-radius: 12px;
+      background: rgba(0, 123, 255, 0.14); border: 1px solid rgba(255, 215, 0, 0.35);
+      font-size: 12.5px; color: var(--muted);
+    }
 
     #viewport { flex: 1; overflow-y: auto; padding: 24px 20px; display: flex; flex-direction: column; }
     #welcome { max-width: 780px; width: 100%; margin: auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; }
@@ -128,12 +144,17 @@
     }
     .send-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.88); backdrop-filter: blur(10px); display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.86); backdrop-filter: blur(10px); display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
     .modal-backdrop.open { display: flex; }
     .modal { width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
     .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
     .tab-btn { cursor: pointer; border: 1px solid var(--border-soft); background: var(--bg); color: var(--muted); border-radius: 10px; padding: 7px 12px; font-size: 12.5px; font-weight: 700; }
     .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+    .otp-row { display: flex; gap: 6px; align-items: center; }
+    .otp-status { font-size: 12px; color: var(--muted); min-height: 16px; }
+    .otp-status.ok { color: var(--ok); font-weight: 700; }
+    .divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
+    .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--border-soft); }
     .check-row { display: flex; align-items: center; justify-content: space-between; font-size: 13px; padding: 6px 0; gap: 10px; }
     .memory-list { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; }
     .memory-chip { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border-soft); background: var(--bg); font-size: 12.5px; }
@@ -153,9 +174,9 @@
     <aside>
       <div class="brand-row">
         <div class="brand"><div class="brand-dot"></div><div>LEX <span>AI</span></div></div>
-        <button class="icon-btn" id="closeSidebarBtn">✕</button>
+        <button class="icon-btn" id="closeSidebarBtn" type="button">✕</button>
       </div>
-      <button class="new-chat-btn" id="newChatBtn">+ محادثة جديدة</button>
+      <button class="new-chat-btn" id="newChatBtn" type="button">+ محادثة جديدة</button>
       <input class="search-box" id="searchInput" type="search" placeholder="ابحث في محادثاتك..." />
       <div class="sidebar-scroll">
         <div class="sec-title" id="pinnedTitle" style="display:none;">المحادثات المثبتة</div>
@@ -164,37 +185,43 @@
         <div id="historyList"></div>
       </div>
       <div class="sidebar-nav">
-        <button class="nav-pill" data-modal="memory">الذاكرة الكلية</button>
-        <button class="nav-pill" data-modal="settings">الإعدادات</button>
-        <button class="nav-pill" data-modal="export">نسخ احتياطي</button>
-        <button class="nav-pill" data-modal="about">عن LEX AI</button>
+        <button class="nav-pill" data-modal="memory" type="button">الذاكرة الكلية</button>
+        <button class="nav-pill" data-modal="settings" type="button">الإعدادات</button>
+        <button class="nav-pill" data-modal="export" type="button">نسخ احتياطي</button>
+        <button class="nav-pill" data-modal="about" type="button">عن LEX AI</button>
       </div>
     </aside>
 
     <main>
       <header>
         <div class="header-left">
-          <button class="icon-btn" id="toggleSidebarBtn">☰</button>
+          <button class="icon-btn" id="toggleSidebarBtn" type="button">☰</button>
           <div class="status-badge"><span class="status-dot" id="statusDot"></span><span id="statusText">جاري الفحص...</span></div>
         </div>
         <div class="header-right">
           <span id="userBadge" style="font-size:12.5px;color:var(--gold);font-weight:700;"></span>
-          <button class="icon-btn" id="logoutBtn" style="display:none;">تسجيل الخروج</button>
-          <button class="icon-btn" id="settingsTopBtn" title="الإعدادات">⚙️</button>
-          <button class="icon-btn" id="langBtn">EN</button>
+          <button class="icon-btn" id="openAuthBtn" type="button">تسجيل الدخول</button>
+          <button class="icon-btn" id="logoutBtn" type="button" style="display:none;">تسجيل الخروج</button>
+          <button class="icon-btn" id="settingsTopBtn" type="button" title="الإعدادات">⚙️</button>
+          <button class="icon-btn" id="langBtn" type="button">EN</button>
         </div>
       </header>
 
       <div id="viewport">
+        <div class="guest-banner" id="guestBanner">
+          <span>أنت في وضع الزائر: يمكنك التجربة الآن، وسجّل الدخول لحفظ السجل والذاكرة الدائمة بمعزل كامل.</span>
+          <button class="icon-btn" id="bannerAuthBtn" type="button">حفظ بحساب</button>
+        </div>
+
         <section id="welcome">
           <img src="/icon-192.png" alt="LEX AI" width="76" height="76" style="border-radius:18px;border:1px solid var(--border);" />
           <h1>LEX AI</h1>
-          <p style="color:var(--muted);margin:0;">مرحباً بعودتك — محادثاتك وذاكرتك معزولة ومحمية لحسابك فقط.</p>
+          <p style="color:var(--muted);margin:0;">مرحباً بك في LEX AI — ذكاء اصطناعي سريع، واضح، ومعزول الخصوصية.</p>
           <div class="shortcuts">
-            <button class="shortcut-card" data-prompt="اكتب دالة TypeScript للتحقق من البريد الإلكتروني"><strong>البرمجة</strong><span>أكواد نظيفة</span></button>
-            <button class="shortcut-card" data-prompt="راجع ثغرات الأمان في تطبيق Express.js"><strong>الأمان</strong><span>تدقيق عملي</span></button>
-            <button class="shortcut-card" data-prompt="اشرح لي الفرق بين REST و GraphQL في جدول"><strong>التعلم</strong><span>مقارنات واضحة</span></button>
-            <button class="shortcut-card" data-prompt="لخص لي أفضل ممارسات حماية الجلسات"><strong>السيكيريتي</strong><span>ملخصات عملية</span></button>
+            <button class="shortcut-card" data-prompt="اكتب دالة TypeScript للتحقق من البريد الإلكتروني" type="button"><strong>البرمجة</strong><span>أكواد نظيفة</span></button>
+            <button class="shortcut-card" data-prompt="راجع ثغرات الأمان في تطبيق Express.js" type="button"><strong>الأمان</strong><span>تدقيق عملي</span></button>
+            <button class="shortcut-card" data-prompt="اشرح لي الفرق بين REST و GraphQL في جدول" type="button"><strong>التعلم</strong><span>مقارنات واضحة</span></button>
+            <button class="shortcut-card" data-prompt="لخص لي أفضل ممارسات حماية الجلسات" type="button"><strong>السيكيريتي</strong><span>ملخصات عملية</span></button>
           </div>
         </section>
         <section id="messages" style="display:none;"></section>
@@ -214,40 +241,62 @@
     <div class="modal">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <h3 id="modalTitle" style="margin:0;color:var(--gold);">LEX AI</h3>
-        <button class="icon-btn" id="modalCloseBtn">✕</button>
+        <button class="icon-btn" id="modalCloseBtn" type="button">✕</button>
       </div>
       <div id="modalBody"></div>
     </div>
   </div>
 
-  <!-- بوابة تسجيل الدخول الإجبارية -->
-  <div class="modal-backdrop open" id="authBackdrop" aria-modal="true" role="dialog">
-    <div class="modal" style="max-width:440px;">
-      <div style="display:flex;align-items:center;gap:10px;">
-        <img src="/icon-192.png" alt="LEX AI" width="40" height="40" style="border-radius:10px;" />
-        <div>
-          <h3 style="margin:0;color:var(--gold);">مرحباً بعودتك إلى LEX AI</h3>
-          <p style="margin:2px 0 0;color:var(--muted);font-size:12.5px;">سجّل الدخول لمتابعة محادثاتك الخاصة والوصول إلى مساعدك الذكي.</p>
+  <!-- بوابة تسجيل الدخول الاختيارية (قابلة للإغلاق) -->
+  <div class="modal-backdrop" id="authBackdrop" aria-hidden="true" aria-modal="true" role="dialog">
+    <div class="modal" style="max-width:450px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <img src="/icon-192.png" alt="LEX AI" width="40" height="40" style="border-radius:10px;" />
+          <div>
+            <h3 style="margin:0;color:var(--gold);">LEX AI Account</h3>
+            <p style="margin:2px 0 0;color:var(--muted);font-size:12.5px;">اختياري: احفظ محادثاتك وذاكرتك الخاصة بأمان.</p>
+          </div>
         </div>
+        <button type="button" class="icon-btn" id="authCloseBtn" aria-label="إغلاق">✕</button>
       </div>
+
+      <a class="icon-btn google-btn" id="googleAuthBtn" href="/api/auth/google">
+        <span>المتابعة باستخدام Google</span>
+      </a>
+
+      <div class="divider">أو بالبريد الإلكتروني</div>
+
       <div class="tabs">
-        <button class="tab-btn active" id="tabLogin">تسجيل الدخول</button>
-        <button class="tab-btn" id="tabRegister">إنشاء حساب</button>
+        <button class="tab-btn active" id="tabLogin" type="button">تسجيل الدخول</button>
+        <button class="tab-btn" id="tabRegister" type="button">إنشاء حساب</button>
       </div>
+
       <form id="authForm" style="display:flex;flex-direction:column;gap:10px;">
         <div class="field" id="nameField" style="display:none;">
           <label>الاسم الكامل</label>
           <input id="authName" type="text" placeholder="الاسم الكامل" />
         </div>
         <div class="field">
-          <label>البريد الإلكتروني</label>
-          <input id="authEmail" type="email" required placeholder="name@example.com" />
+          <label>البريد الإلكتروني (Gmail أو غيره)</label>
+          <input id="authEmail" type="email" required placeholder="name@gmail.com" />
         </div>
+
+        <div class="field" id="otpSection" style="display:none;">
+          <label>رمز التحقق المرسل إلى بريدك (6 أرقام)</label>
+          <div class="otp-row">
+            <input id="otpCode" type="text" inputmode="numeric" maxlength="6" placeholder="123456" />
+            <button type="button" class="icon-btn" id="sendOtpBtn">إرسال الرمز</button>
+            <button type="button" class="icon-btn" id="verifyOtpBtn">تحقق</button>
+          </div>
+          <div class="otp-status" id="otpStatus"></div>
+        </div>
+
         <div class="field">
           <label>كلمة المرور</label>
           <div style="display:flex;gap:6px;">
             <input id="authPassword" type="password" required minlength="8" placeholder="••••••••" />
-            <button type="button" class="icon-btn" id="togglePassBtn">👁</button>
+            <button type="button" class="icon-btn" id="togglePassBtn" type="button">👁</button>
           </div>
         </div>
         <label class="check-row" style="justify-content:flex-start;">
@@ -264,9 +313,13 @@
     const FALLBACK_TOKEN_KEY = 'lex_ephemeral_token';
     let authUser = null;
     let authMode = 'login';
+    let otpVerified = false;
+    let otpCooldown = 0;
+    let otpTimerId = null;
     let lang = localStorage.getItem('lex_lang') || 'ar';
     let chats = [];
     let activeId = '';
+    let guestMessages = [];
     let globalMemory = [];
     let isBusy = false;
 
@@ -282,6 +335,7 @@
     const appEl = document.getElementById('app');
     const messagesEl = document.getElementById('messages');
     const welcomeEl = document.getElementById('welcome');
+    const guestBannerEl = document.getElementById('guestBanner');
     const promptEl = document.getElementById('prompt');
     const sendBtn = document.getElementById('sendBtn');
     const statusDot = document.getElementById('statusDot');
@@ -291,6 +345,8 @@
     const modalTitle = document.getElementById('modalTitle');
     const modalBody = document.getElementById('modalBody');
     const authBackdrop = document.getElementById('authBackdrop');
+    const openAuthBtn = document.getElementById('openAuthBtn');
+    const authCloseBtn = document.getElementById('authCloseBtn');
     const userBadge = document.getElementById('userBadge');
     const logoutBtn = document.getElementById('logoutBtn');
 
@@ -338,7 +394,6 @@
     }
 
     function clearAllClientUserData() {
-      // تنظيف أي مفاتيح قديمة مشتركة كانت تسبب تسرب المحادثات
       localStorage.removeItem('lex_chats');
       localStorage.removeItem('lex_settings');
       sessionStorage.removeItem('lex_auth_token');
@@ -351,21 +406,35 @@
       chats = [];
       activeId = '';
       globalMemory = [];
-      messagesEl.innerHTML = '';
       document.getElementById('pinnedList').innerHTML = '';
       document.getElementById('historyList').innerHTML = '';
       updateAuthUI();
+      renderAll();
+    }
+
+    function openAuthModal(preferRegister = false) {
+      if (preferRegister) tabRegister.onclick();
+      authBackdrop.classList.add('open');
+      authBackdrop.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeAuthModal() {
+      authBackdrop.classList.remove('open');
+      authBackdrop.setAttribute('aria-hidden', 'true');
     }
 
     function updateAuthUI() {
       if (authUser) {
         userBadge.textContent = authUser.name || authUser.email;
+        openAuthBtn.style.display = 'none';
         logoutBtn.style.display = 'inline-flex';
-        authBackdrop.classList.remove('open');
+        guestBannerEl.style.display = 'none';
+        closeAuthModal();
       } else {
         userBadge.textContent = '';
+        openAuthBtn.style.display = 'inline-flex';
         logoutBtn.style.display = 'none';
-        authBackdrop.classList.add('open');
+        guestBannerEl.style.display = 'flex';
       }
     }
 
@@ -391,7 +460,7 @@
     }
 
     function createChat() {
-      if (!authUser) return;
+      if (!authUser) { guestMessages = []; renderAll(); return; }
       const id = String(Date.now());
       chats.unshift({ id, title: lang === 'en' ? 'New Chat' : 'محادثة جديدة', pinned: false, messages: [] });
       activeId = id;
@@ -405,6 +474,11 @@
       const pinnedEl = document.getElementById('pinnedList');
       const histEl = document.getElementById('historyList');
       pinnedEl.innerHTML = ''; histEl.innerHTML = '';
+      if (!authUser) {
+        histEl.innerHTML = '<div style="font-size:12px;color:var(--muted);padding:6px;">سجّل الدخول لحفظ السجل الدائم.</div>';
+        document.getElementById('pinnedTitle').style.display = 'none';
+        return;
+      }
       const filtered = chats.filter((c) => !q || (c.title || '').toLowerCase().includes(q));
       const pinned = filtered.filter((c) => c.pinned);
       const regular = filtered.filter((c) => !c.pinned);
@@ -435,9 +509,8 @@
     }
 
     function renderMessages() {
-      const cur = currentChat();
-      const msgs = cur?.messages || [];
-      if (!authUser || (!msgs.length && !isBusy)) {
+      const msgs = authUser ? (currentChat()?.messages || []) : guestMessages;
+      if (!msgs.length && !isBusy) {
         welcomeEl.style.display = 'flex';
         messagesEl.style.display = 'none';
         return;
@@ -480,11 +553,10 @@
       } catch {}
     }
 
-    async function sendToServer(text, cur, isFirstMessage) {
-      if (!authUser) { updateAuthUI(); return; }
+    async function sendToServer(text, targetList, curChat, isFirstMessage) {
       isBusy = true; sendBtn.disabled = true;
       statusDot.classList.add('thinking'); statusText.textContent = 'معالجة...';
-      const history = cur.messages.slice(0, -1).slice(-settings.historyWindow).map((m) => ({
+      const history = targetList.slice(0, -1).slice(-settings.historyWindow).map((m) => ({
         role: m.role === 'ai' ? 'assistant' : 'user',
         content: m.content
       }));
@@ -493,29 +565,39 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            message: text, history, lang, settings,
-            globalMemory: settings.memoryEnabled ? globalMemory : []
+            message: text,
+            history,
+            lang,
+            settings,
+            guestMode: !authUser,
+            globalMemory: authUser && settings.memoryEnabled ? globalMemory : []
           })
         });
-        if (res.status === 401) { clearAllClientUserData(); return; }
-        const data = await res.json();
-        cur.messages.push({ role: 'ai', content: data.reply || data.error || 'تعذر الحصول على رد.' });
-        if (Array.isArray(data.globalMemory)) globalMemory = data.globalMemory;
+        if (res.status === 401 && authUser) { clearAllClientUserData(); return; }
+        const data = await res.json().catch(() => ({}));
+        targetList.push({ role: 'ai', content: data.reply || data.error || 'تعذر الحصول على رد.' });
+        if (authUser && Array.isArray(data.globalMemory)) globalMemory = data.globalMemory;
       } catch {
-        cur.messages.push({ role: 'ai', content: 'خطأ في الاتصال بالخادم.' });
+        targetList.push({ role: 'ai', content: 'خطأ في الاتصال بالخادم.' });
       } finally {
         isBusy = false; sendBtn.disabled = false;
         statusDot.classList.remove('thinking'); statusText.textContent = 'متصل';
-        saveChats(); renderMessages();
-        if (isFirstMessage && settings.autoTitle) {
-          apiFetch('/api/title', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text, lang }) })
-            .then((r) => r.json()).then((d) => { if (d?.title) { cur.title = d.title; saveChats(); renderSidebar(); } }).catch(() => {});
+        if (authUser && curChat) {
+          saveChats();
+          if (isFirstMessage && settings.autoTitle) {
+            apiFetch('/api/title', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text, lang }) })
+              .then((r) => r.json()).then((d) => { if (d?.title) { curChat.title = d.title; saveChats(); renderSidebar(); } }).catch(() => {});
+          }
         }
+        renderMessages();
       }
     }
 
     function openModal(tab = 'settings') {
-      if (!authUser) { updateAuthUI(); return; }
+      if (!authUser && (tab === 'memory' || tab === 'export')) {
+        openAuthModal(false);
+        return;
+      }
       modalBackdrop.classList.add('open');
       const renderTab = (name) => {
         modalTitle.textContent = name === 'memory' ? 'الذاكرة الكلية' : name === 'export' ? 'النسخ الاحتياطي' : name === 'about' ? 'عن LEX AI' : 'الإعدادات';
@@ -589,29 +671,123 @@
           const payload = JSON.stringify({ user: authUser.email, settings, globalMemory, chats }, null, 2);
           box.innerHTML = `<textarea rows="10" readonly style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border-soft);border-radius:10px;padding:8px;">${escapeHtml(payload)}</textarea>`;
         } else {
-          box.innerHTML = `<p>LEX AI — حساب معزول ومحمٍّ بالكامل.</p>`;
+          box.innerHTML = `<p>LEX AI — حساب معزول ومحمٍّ بالكامل مع دعم وضع الزائر الآمن.</p>`;
         }
       };
       renderTab(tab);
     }
 
-    // Auth events
+    // Auth & OTP events
     const tabLogin = document.getElementById('tabLogin');
     const tabRegister = document.getElementById('tabRegister');
     const nameField = document.getElementById('nameField');
+    const otpSection = document.getElementById('otpSection');
+    const otpCodeInput = document.getElementById('otpCode');
+    const sendOtpBtn = document.getElementById('sendOtpBtn');
+    const verifyOtpBtn = document.getElementById('verifyOtpBtn');
+    const otpStatus = document.getElementById('otpStatus');
     const authForm = document.getElementById('authForm');
     const authError = document.getElementById('authError');
     const authSubmitBtn = document.getElementById('authSubmitBtn');
     const togglePassBtn = document.getElementById('togglePassBtn');
 
+    function resetOtpState() {
+      otpVerified = false;
+      otpCodeInput.value = '';
+      otpStatus.textContent = '';
+      otpStatus.classList.remove('ok');
+    }
+
+    function startOtpCooldown(sec = 60) {
+      otpCooldown = sec;
+      clearInterval(otpTimerId);
+      sendOtpBtn.disabled = true;
+      sendOtpBtn.textContent = `${otpCooldown}s`;
+      otpTimerId = setInterval(() => {
+        otpCooldown -= 1;
+        if (otpCooldown <= 0) {
+          clearInterval(otpTimerId);
+          sendOtpBtn.disabled = false;
+          sendOtpBtn.textContent = 'إرسال الرمز';
+        } else {
+          sendOtpBtn.textContent = `${otpCooldown}s`;
+        }
+      }, 1000);
+    }
+
     tabLogin.onclick = () => {
-      authMode = 'login'; tabLogin.classList.add('active'); tabRegister.classList.remove('active');
-      nameField.style.display = 'none'; authSubmitBtn.textContent = 'تسجيل الدخول'; authError.textContent = '';
+      authMode = 'login';
+      tabLogin.classList.add('active'); tabRegister.classList.remove('active');
+      nameField.style.display = 'none'; otpSection.style.display = 'none';
+      authSubmitBtn.textContent = 'تسجيل الدخول'; authError.textContent = '';
     };
     tabRegister.onclick = () => {
-      authMode = 'register'; tabRegister.classList.add('active'); tabLogin.classList.remove('active');
-      nameField.style.display = 'flex'; authSubmitBtn.textContent = 'إنشاء حساب'; authError.textContent = '';
+      authMode = 'register';
+      tabRegister.classList.add('active'); tabLogin.classList.remove('active');
+      nameField.style.display = 'flex'; otpSection.style.display = 'flex';
+      authSubmitBtn.textContent = 'إنشاء حساب'; authError.textContent = '';
+      resetOtpState();
     };
+    document.getElementById('authEmail').addEventListener('input', () => {
+      if (authMode === 'register') resetOtpState();
+    });
+
+    sendOtpBtn.onclick = async () => {
+      authError.textContent = '';
+      const email = document.getElementById('authEmail').value.trim();
+      if (!email) { authError.textContent = 'أدخل بريدك الإلكتروني أولاً.'; return; }
+      sendOtpBtn.disabled = true;
+      try {
+        const r = await apiFetch('/api/auth/send-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          authError.textContent = d.error || 'تعذر إرسال رمز التحقق.';
+          sendOtpBtn.disabled = false;
+          return;
+        }
+        otpVerified = false;
+        otpStatus.classList.remove('ok');
+        otpStatus.textContent = d.message || 'تم إرسال الرمز إلى بريدك. تحقق من الوارد أو Spam.';
+        startOtpCooldown(60);
+      } catch {
+        authError.textContent = 'خطأ في الاتصال بالخادم أثناء إرسال الرمز.';
+        sendOtpBtn.disabled = false;
+      }
+    };
+
+    verifyOtpBtn.onclick = async () => {
+      authError.textContent = '';
+      const email = document.getElementById('authEmail').value.trim();
+      const code = otpCodeInput.value.trim();
+      if (!email || code.length < 6) { authError.textContent = 'أدخل البريد والرمز المكون من 6 أرقام.'; return; }
+      verifyOtpBtn.disabled = true;
+      try {
+        const r = await apiFetch('/api/auth/verify-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, code })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.verified) {
+          otpVerified = false;
+          otpStatus.classList.remove('ok');
+          otpStatus.textContent = d.error || 'الرمز غير صحيح أو منتهي.';
+          return;
+        }
+        otpVerified = true;
+        otpStatus.classList.add('ok');
+        otpStatus.textContent = 'تم تأكيد البريد الإلكتروني بنجاح.';
+      } catch {
+        authError.textContent = 'خطأ في الاتصال بالخادم أثناء التحقق.';
+      } finally {
+        verifyOtpBtn.disabled = false;
+      }
+    };
+
     togglePassBtn.onclick = () => {
       const inp = document.getElementById('authPassword');
       inp.type = inp.type === 'password' ? 'text' : 'password';
@@ -620,17 +796,24 @@
     authForm.onsubmit = async (e) => {
       e.preventDefault();
       authError.textContent = '';
-      authSubmitBtn.disabled = true;
       const email = document.getElementById('authEmail').value.trim();
       const password = document.getElementById('authPassword').value;
       const name = document.getElementById('authName').value.trim();
       const rememberMe = document.getElementById('rememberMe').checked;
+      const code = otpCodeInput.value.trim();
+
+      if (authMode === 'register' && !otpVerified) {
+        authError.textContent = 'أرسل رمز التحقق إلى بريدك وأكّده قبل إنشاء الحساب.';
+        return;
+      }
+
+      authSubmitBtn.disabled = true;
       const endpoint = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
       try {
         const r = await apiFetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, email, password, rememberMe })
+          body: JSON.stringify({ name, email, password, rememberMe, otpCode: code })
         });
         const d = await r.json().catch(() => ({}));
         if (!r.ok || !d.user) {
@@ -640,6 +823,7 @@
         }
         if (d.token) setFallbackToken(d.token);
         authUser = d.user;
+        guestMessages = [];
         updateAuthUI();
         loadUserLocalState();
         await syncMemoryWithServer();
@@ -649,6 +833,14 @@
         authSubmitBtn.disabled = false;
       }
     };
+
+    openAuthBtn.onclick = () => openAuthModal(false);
+    document.getElementById('bannerAuthBtn').onclick = () => openAuthModal(true);
+    authCloseBtn.onclick = closeAuthModal;
+    authBackdrop.onclick = (e) => { if (e.target === authBackdrop) closeAuthModal(); };
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && authBackdrop.classList.contains('open')) closeAuthModal();
+    });
 
     logoutBtn.onclick = async () => {
       logoutBtn.disabled = true;
@@ -672,29 +864,44 @@
       document.getElementById('langBtn').textContent = lang === 'ar' ? 'EN' : 'AR';
     };
     document.querySelectorAll('.nav-pill').forEach((b) => (b.onclick = () => openModal(b.dataset.modal)));
-    document.querySelectorAll('.shortcut-card').forEach((c) => (c.onclick = () => { if (!authUser) return updateAuthUI(); promptEl.value = c.dataset.prompt; promptEl.focus(); }));
+    document.querySelectorAll('.shortcut-card').forEach((c) => (c.onclick = () => { promptEl.value = c.dataset.prompt; promptEl.focus(); }));
     promptEl.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.getElementById('chatForm').requestSubmit(); } });
 
     document.getElementById('chatForm').onsubmit = async (e) => {
       e.preventDefault();
-      if (!authUser) return updateAuthUI();
       if (isBusy) return;
       const text = promptEl.value.trim();
       if (!text) return;
       promptEl.value = '';
-      let cur = currentChat();
-      if (!cur) { createChat(); cur = currentChat(); }
-      const isFirst = cur.messages.length === 0;
-      cur.messages.push({ role: 'user', content: text });
-      if (isFirst) cur.title = text.slice(0, 28);
-      saveChats(); renderAll();
-      await sendToServer(text, cur, isFirst);
+
+      if (authUser) {
+        let cur = currentChat();
+        if (!cur) { createChat(); cur = currentChat(); }
+        const isFirst = cur.messages.length === 0;
+        cur.messages.push({ role: 'user', content: text });
+        if (isFirst) cur.title = text.slice(0, 28);
+        saveChats(); renderAll();
+        await sendToServer(text, cur.messages, cur, isFirst);
+      } else {
+        const isFirst = guestMessages.length === 0;
+        guestMessages.push({ role: 'user', content: text });
+        renderAll();
+        await sendToServer(text, guestMessages, null, isFirst);
+      }
     };
 
     (async () => {
       document.documentElement.lang = lang;
       document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
       document.getElementById('langBtn').textContent = lang === 'ar' ? 'EN' : 'AR';
+
+      const params = new URLSearchParams(location.search);
+      const authErrorCode = params.get('authError');
+      if (authErrorCode) {
+        openAuthModal(false);
+        authError.textContent = `تعذر إتمام تسجيل الدخول عبر Google (${authErrorCode}).`;
+        history.replaceState({}, '', location.pathname);
+      }
 
       apiFetch('/api/status').then((r) => r.json()).then((d) => {
         statusText.textContent = d?.ok ? 'متصل' : 'غير متصل';
@@ -714,7 +921,7 @@
         loadUserLocalState();
         await syncMemoryWithServer();
       } else {
-        clearAllClientUserData();
+        renderAll();
       }
     })();
   </script>
